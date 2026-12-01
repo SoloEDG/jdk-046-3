@@ -18,6 +18,8 @@ interface Props {
 export function ReplayPanel({ voyage, cursor, playing, locked, onSeek, onPlay }: Props) {
   const time = cursor ?? (voyage ? endTime(voyage) : 0);
   const sample = voyage && sampleVoyage(voyage, time);
+  const pod = voyage?.pod;
+  const podReleased = !!pod && pod.frames.length > 0;
   return <section className="panel">
     <div className="panel-head"><h2><History size={16} /> 航程回放</h2><span className="meta">{voyage ? 'FL-' + String(voyage.id).padStart(3, '0') : '无记录'}</span></div>
     <div className="panel-body">
@@ -33,6 +35,12 @@ export function ReplayPanel({ voyage, cursor, playing, locked, onSeek, onPlay }:
         <input disabled={locked} type="range" min={startTime(voyage)} max={endTime(voyage)} step="any" value={time}
           aria-label="回放进度" onChange={event => onSeek(event.currentTarget.valueAsNumber)} />
         <div className="replay-stats"><span>燃料 <strong>{round(sample.fuel)} u</strong></span><span>船重 <strong>{round(sample.mass)} t</strong></span></div>
+        {podReleased && pod && <div className="pod-replay">
+          <div><span>分出</span><strong>{formatTime(pod.releaseTime)}</strong></div>
+          <div><span>{pod.caught ? '重逢' : '未接回'}</span><strong>{pod.catchTime !== null ? formatTime(pod.catchTime) : '—'}</strong></div>
+          <div><span>舱内储备（冻结）</span><strong>{round(pod.reserve)} u</strong></div>
+          <div><span>抽回油量</span><strong>{round(pod.transferred)} u</strong></div>
+        </div>}
         <fieldset disabled={locked}><FlightEvents events={voyage.events} time={time} onSeek={onSeek} /></fieldset>
       </> : <p className="empty">完成首趟航程后可回看航迹与点火记录。</p>}
     </div>

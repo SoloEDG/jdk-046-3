@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Contract, FlightPlan, Voyage } from '../shared/document';
 import { shipMass } from '../features/cargo';
-import { choosePlan, simulateVoyage } from '../features/maneuvers';
+import {
+  choosePlan, compareArrangements, simulateVoyage,
+} from '../features/maneuvers';
+import type { Arrangement } from '../features/maneuvers';
 import { endTime, playbackTime, startTime } from '../features/replay';
 import { bookOrder, changeCargo, dockAndSettle, initialSession, refuel } from './operations';
 
@@ -11,11 +14,21 @@ export function useFreight() {
   const [clock, setClock] = useState(0);
   const [cursor, setCursor] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [arrangements, setArrangements] = useState<Arrangement[]>([]);
   const mass = shipMass(session.cargoIds);
   const forecast = useMemo(() => session.order ? simulateVoyage({
     id: session.voyages + 1, order: session.order, plan: session.plan,
     cargoIds: session.cargoIds, time: session.time, fuel: session.ship.fuel,
   }) : null, [session]);
+
+  const compareContext = useMemo(() => session.order ? {
+    id: session.voyages + 1,
+    order: session.order,
+    cargoIds: session.cargoIds,
+    time: session.time,
+    fuel: session.ship.fuel,
+    base: session.plan,
+  } : null, [session]);
 
   useEffect(() => {
     if (!flight) return;
@@ -64,16 +77,34 @@ export function useFreight() {
     setSession(action);
   };
 
+  const runCompare = () => {
+    if (!compareContext || flight) return;
+    setArrangements(compareArrangements(compareContext).arrangements);
+  };
+
+  const runRecommend = () => {
+    if (!compareContext || flight) return;
+    const advice = compareArrangements(compareContext);
+    setArrangements(advice.arrangements);
+    if (advice.recommended) edit(current => ({ ...current, plan: advice.recommended!.plan }));
+  };
+
   return {
-    session, flight, clock, cursor, playing, forecast, mass,
+    session, flight, clock, cursor, playing, forecast, mass, arrangements,
     accept: (contract: Contract) => edit(current => bookOrder(current, contract)),
     cancel: () => edit(current => ({ ...current, order: null })),
     cargo: (id: string) => edit(current => changeCargo(current, id)),
     plan: (plan: FlightPlan) => edit(current => ({ ...current, plan })),
     suggest: () => edit(current => current.order
       ? { ...current, plan: choosePlan(current.order, current.time, shipMass(current.cargoIds)) } : current),
+    compare: runCompare,
+    recommend: runRecommend,
+    applyPlan: (plan: FlightPlan) => edit(current => ({ ...current, plan })),
     fuel: () => edit(refuel),
-    reset: () => edit(() => initialSession),
+    reset: () => edit(() => {
+      setArrangements([]);
+      return initialSession;
+    }),
     launch: () => {
       if (!forecast || flight) return;
       seek(null);

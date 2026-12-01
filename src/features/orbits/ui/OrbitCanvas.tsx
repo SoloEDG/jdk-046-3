@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { FlightFrame, PortId } from '../../../shared/document';
+import type { FlightFrame, PodFrame, PortId } from '../../../shared/document';
 import { FIELD_HEIGHT, FIELD_WIDTH, stars } from '../lib/field';
 import { portState } from '../lib/ephemeris';
 import { PORTS } from '../model/ports';
@@ -10,9 +10,11 @@ interface Props {
   ship: FlightFrame;
   trail: readonly FlightFrame[];
   forecast: boolean;
+  podTrail?: readonly PodFrame[];
+  pod?: PodFrame;
 }
 
-export function OrbitCanvas({ time, target, ship, trail, forecast }: Props) {
+export function OrbitCanvas({ time, target, ship, trail, forecast, podTrail, pod }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const node = canvas.current!;
@@ -57,6 +59,20 @@ export function OrbitCanvas({ time, target, ship, trail, forecast }: Props) {
       ctx.lineWidth = 1;
     }
 
+    if (podTrail && podTrail.length > 1) {
+      ctx.strokeStyle = '#e9b868';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      for (const [index, point] of podTrail.entries()) {
+        if (index === 0) ctx.moveTo(point.position.x, point.position.y);
+        else ctx.lineTo(point.position.x, point.position.y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1;
+    }
+
     for (const item of PORTS) {
       const { position: { x, y } } = portState(item.id, time);
       ctx.fillStyle = item.color;
@@ -73,6 +89,23 @@ export function OrbitCanvas({ time, target, ship, trail, forecast }: Props) {
       ctx.fillText(item.name, x + 12, y - 10);
     }
 
+    if (pod) {
+      const { x, y } = pod.position;
+      ctx.fillStyle = '#f0c674';
+      ctx.strokeStyle = '#f0c674';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(x, y, 5.5, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(x, y, 2.6, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.font = '600 11px system-ui';
+      ctx.fillStyle = '#f0c674';
+      ctx.fillText('补给舱', x + 9, y + 4);
+    }
+
     const { x, y } = ship.position;
     ctx.translate(x, y);
     ctx.rotate(Math.atan2(ship.velocity.y, ship.velocity.x));
@@ -85,6 +118,6 @@ export function OrbitCanvas({ time, target, ship, trail, forecast }: Props) {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-  }, [time, target, ship, trail, forecast]);
+  }, [time, target, ship, trail, forecast, podTrail, pod]);
   return <canvas ref={canvas} width={FIELD_WIDTH * 2} height={FIELD_HEIGHT * 2} role="img" aria-label="实时星图和飞船航迹" />;
 }

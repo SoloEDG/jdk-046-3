@@ -1,7 +1,7 @@
 import { Fuel, Orbit, RotateCcw } from 'lucide-react';
 import { round } from '../shared/geometry';
 import { CargoPanel } from '../features/cargo';
-import { FUEL_CAPACITY, PlanPanel } from '../features/maneuvers';
+import { FUEL_CAPACITY, PlanPanel, PodPanel } from '../features/maneuvers';
 import { OrbitPanel, port, portState } from '../features/orbits';
 import { OrdersPanel } from '../features/orders';
 import { ReplayPanel, sampleVoyage } from '../features/replay';
@@ -17,6 +17,10 @@ export function App() {
     time, ...portState(session.ship.port, time), fuel: session.ship.fuel, mass,
   };
   const trail = voyage ? [...voyage.frames.filter(point => point.time < time), frame] : (forecast?.frames ?? []);
+  const podTrail = voyage?.pod
+    ? [...voyage.pod.frames.filter(point => point.time <= time)]
+    : forecast?.pod ? [...forecast.pod.frames] : [];
+  const pod = voyage ? (frame.pod ?? podTrail.at(-1)) : forecast?.pod?.frames.at(-1);
   const state = flight ? '航行中' : reviewing ? '航程回放' : '停泊中';
   return <main className="workspace">
     <header className="top">
@@ -32,7 +36,7 @@ export function App() {
     <div className="grid">
       <div className="column">
         <OrbitPanel mode={state} time={time} target={voyage?.order.target ?? session.order?.target ?? null}
-          ship={frame} trail={trail} forecast={!voyage} />
+          ship={frame} trail={trail} forecast={!voyage} podTrail={podTrail} pod={pod} />
         <PlanPanel order={session.order} plan={session.plan} forecast={forecast} locked={Boolean(flight)}
           onPlan={game.plan} onSuggest={game.suggest} onLaunch={game.launch} />
       </div>
@@ -40,6 +44,9 @@ export function App() {
         <OrdersPanel active={session.order} port={session.ship.port} locked={Boolean(flight)}
           last={session.archive?.result} onAccept={game.accept} onCancel={game.cancel} />
         <CargoPanel ids={session.cargoIds} order={session.order} locked={Boolean(flight)} onToggle={game.cargo} />
+        <PodPanel orderActive={Boolean(session.order)} plan={session.plan} forecast={forecast}
+          arrangements={game.arrangements} initialFuel={session.ship.fuel} locked={Boolean(flight)}
+          onCompare={game.compare} onRecommend={game.recommend} onApply={game.applyPlan} />
         <ReplayPanel voyage={session.archive} cursor={cursor} playing={game.playing} locked={Boolean(flight)}
           onSeek={game.seek} onPlay={game.play} />
       </aside>
